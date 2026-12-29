@@ -26,6 +26,10 @@ const DOMAIN = 'WexampleSymfonyTerminalBundle.components.terminal-view.terminal-
 //
 // The screen is xterm's, kept off the reactive state: vue watching it would
 // watch every character of it.
+//
+// Hidden — its zone being arranged, say — it is neither started nor drawn on:
+// xterm measures its letters on the page, and finding them of no width, measures
+// again at every one it draws, for seconds. What comes meanwhile is held.
 export default {
   template: '#vue-template-wexample-symfony-terminal-bundle-components-terminal-view-terminal-view',
 
@@ -85,6 +89,11 @@ export default {
     }
   },
 
+  created() {
+    // What is to be done on the screen once it shows, in order.
+    this.held = [];
+  },
+
   async mounted() {
     const style = getComputedStyle(this.$refs.screen);
 
@@ -95,33 +104,14 @@ export default {
       return;
     }
 
-    this.terminal = new Terminal({
-      cursorBlink: true,
-      fontFamily: style.fontFamily,
-      fontSize: parseFloat(style.fontSize),
-      // A program choosing its own colours chose them for a dark ground.
-      minimumContrastRatio: 4.5,
-      scrollback: SCROLLBACK_LINES,
-      theme: terminalTheme(this.$refs.screen)
-    });
-    this.fit = new FitAddon();
-    this.terminal.loadAddon(this.fit);
-    this.terminal.attachCustomKeyEventHandler((event) => terminalKeepsKey(this.terminal, event));
-    this.terminal.onData((data) => this.onInput(data));
-    this.terminal.onResize(({ cols, rows }) => this.connection?.resize({ cols, rows }));
-    this.terminal.open(this.$refs.screen);
-    this.fit.fit();
-
     // On the next frame: sized in the observer's own callback, the screen
     // changes what is being observed, which the browser reports as an error.
     this.observer = new ResizeObserver(() => {
       cancelAnimationFrame(this.frame);
-      this.frame = requestAnimationFrame(() => this.fit.fit());
+      this.frame = requestAnimationFrame(() => this.onScreenSize());
     });
     this.observer.observe(this.$refs.screen);
     this.app.services.events.listen(AssetsServiceEvents.USAGE_CHANGE, this.onUsageChange);
-
-    this.connect(this.terminalId);
   },
 
   beforeUnmount() {
@@ -133,6 +123,59 @@ export default {
   },
 
   methods: {
+    start() {
+      const style = getComputedStyle(this.$refs.screen);
+
+      this.terminal = new Terminal({
+        cursorBlink: true,
+        fontFamily: style.fontFamily,
+        fontSize: parseFloat(style.fontSize),
+        // A program choosing its own colours chose them for a dark ground.
+        minimumContrastRatio: 4.5,
+        scrollback: SCROLLBACK_LINES,
+        theme: terminalTheme(this.$refs.screen)
+      });
+      this.fit = new FitAddon();
+      this.terminal.loadAddon(this.fit);
+      this.terminal.attachCustomKeyEventHandler((event) => terminalKeepsKey(this.terminal, event));
+      this.terminal.onData((data) => this.onInput(data));
+      this.terminal.onResize(({ cols, rows }) => this.connection?.resize({ cols, rows }));
+      this.terminal.open(this.$refs.screen);
+      this.fit.fit();
+
+      this.connect(this.terminalId);
+    },
+
+    // Its first size is what starts it: it had none while hidden.
+    onScreenSize() {
+      if (!this.isShown()) {
+        return;
+      }
+
+      if (this.terminal) {
+        this.fit.fit();
+      } else {
+        this.start();
+      }
+
+      const held = this.held;
+      this.held = [];
+      held.forEach((draw) => draw());
+    },
+
+    isShown() {
+      return this.$refs.screen?.offsetHeight > 0;
+    },
+
+    // Behind what is held already, the screen showing again or not.
+    whenShown(draw) {
+      if (this.held.length || !this.isShown()) {
+        this.held.push(draw);
+      } else {
+        draw();
+      }
+    },
+
     connect(id = null) {
       this.state = 'connecting';
       this.connection = new TerminalConnection({
@@ -143,10 +186,10 @@ export default {
         size: () => ({ cols: this.terminal.cols, rows: this.terminal.rows }),
         onOpened: (openedId) => {
           this.state = 'open';
-          this.terminal.reset();
+          this.whenShown(() => this.terminal.reset());
           this.$emit('opened', openedId);
         },
-        onOutput: (output, replayed) => this.write(output, replayed),
+        onOutput: (output, replayed) => this.whenShown(() => this.write(output, replayed)),
         onExit: (code) => {
           this.state = 'ended';
           this.$emit('ended', code);
@@ -194,7 +237,9 @@ export default {
     },
 
     onUsageChange() {
-      this.terminal.options.theme = terminalTheme(this.$refs.screen);
+      if (this.terminal) {
+        this.terminal.options.theme = terminalTheme(this.$refs.screen);
+      }
     },
 
     // Whether a shell is there, for whoever would end it.
