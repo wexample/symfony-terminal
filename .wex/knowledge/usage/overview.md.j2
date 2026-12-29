@@ -21,7 +21,8 @@ without it.
 | `opened` (id) | the shell is there. The id handed back as `terminal-id`, the same shell is found again after a reload, with what it wrote last |
 | `ended` (code) | it is over, or nothing could be opened (`null`): the id is worth nothing any more |
 
-Leaving the page ends nothing: the shell does, with `exit`. When nobody answers, the line at the
+Leaving the page ends nothing: the shell does, with `exit`, or the page, with the `end()` of
+the vue (`isOpen()` says whether there is one to end). When nobody answers, the line at the
 foot says so and it is tried again until someone does; a server restarted since has lost its
 shells, and a new one is opened.
 

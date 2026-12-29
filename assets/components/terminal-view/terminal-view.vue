@@ -13,7 +13,8 @@ const DOMAIN = 'WexampleSymfonyTerminalBundle.components.terminal-view.terminal-
 // `terminal-id`, the same shell is found again after a reload, with what it
 // wrote last. `ended` tells it is over, and there is no id to keep any more.
 //
-// Leaving the page, or this vue going, ends nothing: the shell does, `exit`.
+// Leaving the page, or this vue going, ends nothing: the shell does, `exit`, or
+// whoever shows it, `end()`.
 //
 // The screen is xterm's, kept off the reactive state: vue watching it would
 // watch every character of it.
@@ -171,6 +172,15 @@ export default {
 
     onUsageChange() {
       this.terminal.options.theme = terminalTheme(this.$refs.screen);
+    },
+
+    // Whether a shell is there, for whoever would end it.
+    isOpen() {
+      return this.state === 'open';
+    },
+
+    end() {
+      this.connection?.end();
     },
 
     restart() {

@@ -117,6 +117,12 @@ export default class TerminalConnection {
     this.send({ type: 'resize', ...size });
   }
 
+  /** Ends the shell, and whatever runs in it. */
+  end(): void {
+    this.send({ type: 'close' });
+    this.close();
+  }
+
   /** Leaves the terminal, which goes on without this page. */
   close(): void {
     window.clearTimeout(this.retryTimer);
