@@ -6,6 +6,14 @@ import { AssetsServiceEvents } from '@wexample/symfony-loader/js/Services/Assets
 import TerminalConnection from '../../js/Class/TerminalConnection';
 import { terminalKeepsKey, terminalTheme } from '../../js/Helper/TerminalHelper';
 
+// What is drawn at once of what was written before: between two of those, the
+// page goes on. No smaller: the browser spaces them by a second in a window
+// that is not in front.
+const REPLAY_CHUNK_BYTES = 1048576;
+
+// Lines kept above the screen, to scroll back to.
+const SCROLLBACK_LINES = 10000;
+
 const DOMAIN = 'WexampleSymfonyTerminalBundle.components.terminal-view.terminal-view::';
 
 // A terminal: a shell held by a terminal server (`url`, `token`), its screen
@@ -93,6 +101,7 @@ export default {
       fontSize: parseFloat(style.fontSize),
       // A program choosing its own colours chose them for a dark ground.
       minimumContrastRatio: 4.5,
+      scrollback: SCROLLBACK_LINES,
       theme: terminalTheme(this.$refs.screen)
     });
     this.fit = new FitAddon();
@@ -157,9 +166,23 @@ export default {
     // What was written before may hold questions to the terminal — where the
     // cursor is, what it can do — answered back then: answered again, the
     // answers would be typed in the shell.
+    //
+    // Until all of it is drawn, which takes a while: what the shell writes
+    // meanwhile waits behind it.
     write(output, replayed) {
-      this.replaying = replayed;
-      this.terminal.write(output, () => {
+      if (!replayed) {
+        this.terminal.write(output);
+
+        return;
+      }
+
+      this.replaying = true;
+
+      for (let start = 0; start < output.length; start += REPLAY_CHUNK_BYTES) {
+        this.terminal.write(output.subarray(start, start + REPLAY_CHUNK_BYTES));
+      }
+
+      this.terminal.write('', () => {
         this.replaying = false;
       });
     },
