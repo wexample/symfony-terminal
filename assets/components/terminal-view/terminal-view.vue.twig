@@ -1,0 +1,29 @@
+{%- extends '@WexampleSymfonyDesignSystemBundle/components/_abstract/vue/vue.vue.twig' -%}
+
+{%- block vue_config -%}
+    {{ parent() }}
+    {{ trans_js(render_pass, 'WexampleSymfonyTerminalBundle.components.terminal-view.terminal-view::*') }}
+{%- endblock -%}
+
+{%- block vue_require -%}
+    {{- vue_require(render_pass, '@WexampleSymfonyDesignSystemBundle/components/button') -}}
+{%- endblock -%}
+
+{%- block vue_body -%}
+    <div class="terminal-view">
+        <div ref="screen" class="terminal-view--screen"></div>
+        {#- Only when there is something to say: a terminal that works is all
+            screen. -#}
+        <div v-if="isTelling" class="status-bar terminal-view--status">
+            <span role="status" aria-live="polite">[[ stateLabel ]]</span>
+            <ds-button
+                    v-if="isOver"
+                    class="status-bar--end"
+                    icon="ph:bold/arrows-clockwise"
+                    shape="action"
+                    :label="restartLabel"
+                    @click="restart"
+            ></ds-button>
+        </div>
+    </div>
+{%- endblock -%}

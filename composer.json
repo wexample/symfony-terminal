@@ -7,5 +7,24 @@
     "psr-4": {
       "Wexample\\SymfonyTerminal\\": "src/"
     }
+  },
+  "description": "A terminal in a page: the screen, and the connection to what holds the shell",
+  "require": {
+    "php": ">=8.5",
+    "wexample/symfony-design-system": ">=66.0.0",
+    "wexample/symfony-helpers": ">=21.0.0"
+  },
+  "scripts": {
+    "post-install-cmd": [
+      "php bin/console terminal:check-node-install"
+    ],
+    "post-update-cmd": [
+      "php bin/console terminal:check-node-install"
+    ]
+  },
+  "extra": {
+    "install": {
+      "bundle_env": "all"
+    }
   }
 }

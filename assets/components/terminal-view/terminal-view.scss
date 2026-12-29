@@ -1,0 +1,38 @@
+// A terminal and the line at its foot: the screen takes the room, the line its
+// height when there is something to say. Everything the screen shows is drawn by
+// xterm, from the colours and the font read here (TerminalHelper).
+@use '@xterm/xterm/css/xterm.css';
+@use '@wexample/symfony-design-system/css/mixins/ansi';
+@use '@wexample/symfony-design-system/css/shapes/status-bar';
+
+.terminal-view {
+  @include ansi.ansi-colors;
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.terminal-view--screen {
+  flex: 1;
+  min-height: 0;
+  // Its own ground, opaque: what is written over it is read against it.
+  background: var(--surface-zone);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-2);
+  overflow: hidden;
+}
+
+// The room round the text, given on xterm's own box: it is measured there to
+// know how many columns fit.
+.terminal-view--screen .xterm {
+  height: 100%;
+  padding: var(--space-2);
+}
+
+// Black in xterm's own sheet, which would frame the screen in the room given.
+.terminal-view--screen .xterm .xterm-viewport {
+  background-color: transparent;
+}

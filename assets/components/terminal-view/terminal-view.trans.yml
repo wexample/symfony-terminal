@@ -1,0 +1,11 @@
+en:
+  lost: "Nothing answers at %url%. Trying again…"
+  ended: "The terminal is closed."
+  refused: "The terminal could not be opened: %reason%"
+  restart: "Open a new terminal"
+
+fr:
+  lost: "Rien ne répond sur %url%. Nouvel essai…"
+  ended: "Le terminal est fermé."
+  refused: "Le terminal n’a pas pu être ouvert : %reason%"
+  restart: "Ouvrir un nouveau terminal"

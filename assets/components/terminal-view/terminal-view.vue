@@ -1,0 +1,182 @@
+<script>
+import { FitAddon } from '@xterm/addon-fit';
+import { Terminal } from '@xterm/xterm';
+import Button from '@wexample/symfony-design-system/components/button/button.vue';
+import { AssetsServiceEvents } from '@wexample/symfony-loader/js/Services/AssetsService';
+import TerminalConnection from '../../js/Class/TerminalConnection';
+import { terminalKeepsKey, terminalTheme } from '../../js/Helper/TerminalHelper';
+
+const DOMAIN = 'WexampleSymfonyTerminalBundle.components.terminal-view.terminal-view::';
+
+// A terminal: a shell held by a terminal server (`url`, `token`), its screen
+// here, filling the room it is given. `opened` tells its id: handed back as
+// `terminal-id`, the same shell is found again after a reload, with what it
+// wrote last. `ended` tells it is over, and there is no id to keep any more.
+//
+// Leaving the page, or this vue going, ends nothing: the shell does, `exit`.
+//
+// The screen is xterm's, kept off the reactive state: vue watching it would
+// watch every character of it.
+export default {
+  template: '#vue-template-wexample-symfony-terminal-bundle-components-terminal-view-terminal-view',
+
+  components: {
+    // Not `button`, which is an HTML element.
+    DsButton: Button
+  },
+
+  emits: ['opened', 'ended'],
+
+  props: {
+    url: {
+      type: String,
+      required: true
+    },
+    token: {
+      type: String,
+      required: true
+    },
+    // The app the shell starts in, by its name; the server's own without it.
+    appName: {
+      type: String,
+      default: null
+    },
+    // A terminal opened before. Read once, when this one is drawn.
+    terminalId: {
+      type: String,
+      default: null
+    }
+  },
+
+  data() {
+    return {
+      // connecting · open · lost: nobody answers, tried again · ended: the
+      // shell is over · refused: nothing was opened, `reason` saying why.
+      state: 'connecting',
+      reason: ''
+    };
+  },
+
+  computed: {
+    // Connecting takes no time worth a line that comes and goes.
+    isTelling() {
+      return this.state === 'lost' || this.isOver;
+    },
+
+    isOver() {
+      return this.state === 'ended' || this.state === 'refused';
+    },
+
+    stateLabel() {
+      return !this.isTelling ? '' : this.trans(DOMAIN + this.state, { '%url%': this.url, '%reason%': this.reason });
+    },
+
+    restartLabel() {
+      return this.trans(`${DOMAIN}restart`);
+    }
+  },
+
+  async mounted() {
+    const style = getComputedStyle(this.$refs.screen);
+
+    // Measured on its font: drawn before it is there, every column is off.
+    await document.fonts.load(`${style.fontSize} ${style.fontFamily}`);
+
+    if (!this.$refs.screen) {
+      return;
+    }
+
+    this.terminal = new Terminal({
+      cursorBlink: true,
+      fontFamily: style.fontFamily,
+      fontSize: parseFloat(style.fontSize),
+      // A program choosing its own colours chose them for a dark ground.
+      minimumContrastRatio: 4.5,
+      theme: terminalTheme(this.$refs.screen)
+    });
+    this.fit = new FitAddon();
+    this.terminal.loadAddon(this.fit);
+    this.terminal.attachCustomKeyEventHandler((event) => terminalKeepsKey(this.terminal, event));
+    this.terminal.onData((data) => this.onInput(data));
+    this.terminal.onResize(({ cols, rows }) => this.connection?.resize({ cols, rows }));
+    this.terminal.open(this.$refs.screen);
+    this.fit.fit();
+
+    // On the next frame: sized in the observer's own callback, the screen
+    // changes what is being observed, which the browser reports as an error.
+    this.observer = new ResizeObserver(() => {
+      cancelAnimationFrame(this.frame);
+      this.frame = requestAnimationFrame(() => this.fit.fit());
+    });
+    this.observer.observe(this.$refs.screen);
+    this.app.services.events.listen(AssetsServiceEvents.USAGE_CHANGE, this.onUsageChange);
+
+    this.connect(this.terminalId);
+  },
+
+  beforeUnmount() {
+    this.connection?.close();
+    this.observer?.disconnect();
+    cancelAnimationFrame(this.frame);
+    this.app.services.events.forget(AssetsServiceEvents.USAGE_CHANGE, this.onUsageChange);
+    this.terminal?.dispose();
+  },
+
+  methods: {
+    connect(id = null) {
+      this.state = 'connecting';
+      this.connection = new TerminalConnection({
+        url: this.url,
+        token: this.token,
+        appName: this.appName,
+        id,
+        size: () => ({ cols: this.terminal.cols, rows: this.terminal.rows }),
+        onOpened: (openedId) => {
+          this.state = 'open';
+          this.terminal.reset();
+          this.$emit('opened', openedId);
+        },
+        onOutput: (output, replayed) => this.write(output, replayed),
+        onExit: (code) => {
+          this.state = 'ended';
+          this.$emit('ended', code);
+        },
+        onLost: () => {
+          this.state = 'lost';
+        },
+        onRefused: (message) => {
+          this.state = 'refused';
+          this.reason = message;
+          this.$emit('ended', null);
+        }
+      });
+      this.connection.open();
+    },
+
+    // What was written before may hold questions to the terminal — where the
+    // cursor is, what it can do — answered back then: answered again, the
+    // answers would be typed in the shell.
+    write(output, replayed) {
+      this.replaying = replayed;
+      this.terminal.write(output, () => {
+        this.replaying = false;
+      });
+    },
+
+    onInput(data) {
+      if (!this.replaying) {
+        this.connection.input(data);
+      }
+    },
+
+    onUsageChange() {
+      this.terminal.options.theme = terminalTheme(this.$refs.screen);
+    },
+
+    restart() {
+      this.connect();
+      this.terminal.focus();
+    }
+  }
+};
+</script>
