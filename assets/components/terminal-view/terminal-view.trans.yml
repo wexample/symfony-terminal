@@ -3,9 +3,13 @@ en:
   ended: "The terminal is closed."
   refused: "The terminal could not be opened: %reason%"
   restart: "Open a new terminal"
+  forgotten: "Terminals still running that no page shows: %count%."
+  take_back: "Take one back"
 
 fr:
   lost: "Rien ne répond sur %url%. Nouvel essai…"
   ended: "Le terminal est fermé."
   refused: "Le terminal n’a pas pu être ouvert : %reason%"
   restart: "Ouvrir un nouveau terminal"
+  forgotten: "Terminaux encore en marche qu’aucune page ne montre : %count%."
+  take_back: "En reprendre un"

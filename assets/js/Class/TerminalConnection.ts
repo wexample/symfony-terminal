@@ -5,6 +5,15 @@ export type TerminalSize = {
   rows: number;
 };
 
+// A terminal still running that no page shows.
+export type ForgottenTerminal = {
+  id: string;
+  // The command in front there, the shell itself when nothing is.
+  running: string | null;
+  // A timestamp, in seconds.
+  started_at: number;
+};
+
 export type TerminalConnectionOptions = TerminalServerConnectionOptions & {
   // The app to start the shell in, by its name; the server's own without it.
   appName?: string | null;
@@ -16,8 +25,9 @@ export type TerminalConnectionOptions = TerminalServerConnectionOptions & {
   // The screen's size, asked every time a terminal is opened.
   size: () => TerminalSize;
   // The shell is there, new or found again. What it wrote is told again from
-  // the start: the screen has to be cleared.
-  onOpened: (id: string) => void;
+  // the start: the screen has to be cleared. With a new one come those of the
+  // same app nobody shows any more.
+  onOpened: (id: string, forgotten: ForgottenTerminal[]) => void;
   // What the shell writes, raw: a character may be cut between two calls.
   // `replayed` is what it wrote before this connection.
   onOutput: (output: Uint8Array, replayed: boolean) => void;
@@ -66,7 +76,7 @@ export default class TerminalConnection extends AbstractTerminalServerConnection
       case 'opened':
         this.id = message.id;
         this.answered();
-        this.options.onOpened(message.id);
+        this.options.onOpened(message.id, message.forgotten ?? []);
         break;
 
       case 'exit':

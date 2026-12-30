@@ -27,6 +27,11 @@ foot says so and it is tried again until someone does; a server restarted since 
 shells, and a new one is opened — unless `renewable` is false: for a terminal someone else
 starts.
 
+A page that did not keep an id — closed too soon, its saving refused — has not lost the
+shell: the next terminal opened in the same app says at its foot that others still run which
+no page shows, and takes one back in its own place. The line goes once something is run in
+the new one.
+
 Ctrl+C copies when something is selected and interrupts otherwise; Ctrl+V pastes.
 
 **The token opens the operator's machine.** Hand it only to a page whose readers may have it.

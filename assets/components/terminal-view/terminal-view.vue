@@ -2,6 +2,7 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import Button from '@wexample/symfony-design-system/components/button/button.vue';
+import ButtonMenu from '@wexample/symfony-design-system/components/button-menu/button-menu.vue';
 import { AssetsServiceEvents } from '@wexample/symfony-loader/js/Services/AssetsService';
 import TerminalConnection from '../../js/Class/TerminalConnection';
 import { terminalKeepsKey, terminalTheme } from '../../js/Helper/TerminalHelper';
@@ -21,6 +22,10 @@ const DOMAIN = 'WexampleSymfonyTerminalBundle.components.terminal-view.terminal-
 // `terminal-id`, the same shell is found again after a reload, with what it
 // wrote last. `ended` tells it is over, and there is no id to keep any more.
 //
+// A new shell opened while others of the same app run that no page shows — their
+// ids lost with a page that did not keep them —, they may be taken back in its
+// place, until something is run in it.
+//
 // Leaving the page, or this vue going, ends nothing: the shell does, `exit`, or
 // whoever shows it, `end()`.
 //
@@ -34,6 +39,7 @@ export default {
   template: '#vue-template-wexample-symfony-terminal-bundle-components-terminal-view-terminal-view',
 
   components: {
+    ButtonMenu,
     // Not `button`, which is an HTML element.
     DsButton: Button
   },
@@ -72,7 +78,9 @@ export default {
       // connecting · open · lost: nobody answers, tried again · ended: the
       // shell is over · refused: nothing was opened, `reason` saying why.
       state: 'connecting',
-      reason: ''
+      reason: '',
+      // Those that may be taken back in place of this one.
+      forgotten: []
     };
   },
 
@@ -88,6 +96,24 @@ export default {
 
     stateLabel() {
       return !this.isTelling ? '' : this.trans(DOMAIN + this.state, { '%url%': this.url, '%reason%': this.reason });
+    },
+
+    forgottenLabel() {
+      return this.trans(`${DOMAIN}forgotten`, { '%count%': this.forgotten.length });
+    },
+
+    forgottenItems() {
+      const dates = this.app.getServiceOrFail('date');
+
+      return this.forgotten.map(({ id, running, started_at: startedAt }) => ({
+        value: id,
+        icon: 'ph:bold/terminal-window',
+        label: [running, dates.format(new Date(startedAt * 1000))].filter(Boolean).join(' · ')
+      }));
+    },
+
+    takeBackLabel() {
+      return this.trans(`${DOMAIN}take_back`);
     },
 
     restartLabel() {
@@ -184,6 +210,7 @@ export default {
 
     connect(id = null) {
       this.state = 'connecting';
+      this.forgotten = [];
       this.connection = new TerminalConnection({
         url: this.url,
         token: this.token,
@@ -191,8 +218,9 @@ export default {
         id,
         renewable: this.renewable,
         size: () => ({ cols: this.terminal.cols, rows: this.terminal.rows }),
-        onOpened: (openedId) => {
+        onOpened: (openedId, forgotten) => {
           this.state = 'open';
+          this.forgotten = forgotten;
           this.whenShown(() => this.terminal.reset());
           this.$emit('opened', openedId);
         },
@@ -238,9 +266,23 @@ export default {
     },
 
     onInput(data) {
-      if (!this.replaying) {
-        this.connection.input(data);
+      if (this.replaying) {
+        return;
       }
+
+      // Something is run here: this one is not to be given up any more.
+      if (data.includes('\r')) {
+        this.forgotten = [];
+      }
+
+      this.connection.input(data);
+    },
+
+    // The one just opened has nothing in it: it goes.
+    takeBack({ value }) {
+      this.connection.end();
+      this.connect(value);
+      this.terminal.focus();
     },
 
     onUsageChange() {

@@ -7,6 +7,7 @@
 
 {%- block vue_require -%}
     {{- vue_require(render_pass, '@WexampleSymfonyDesignSystemBundle/components/button') -}}
+    {{- vue_require(render_pass, '@WexampleSymfonyDesignSystemBundle/components/button-menu') -}}
 {%- endblock -%}
 
 {%- block vue_body -%}
@@ -24,6 +25,18 @@
                     :label="restartLabel"
                     @click="restart"
             ></ds-button>
+        </div>
+        <div v-else-if="forgotten.length" class="status-bar terminal-view--status">
+            <span role="status" aria-live="polite">[[ forgottenLabel ]]</span>
+            <button-menu
+                    wrapper-class="status-bar--end"
+                    button-class="button--flat button--compact"
+                    menu-align="right"
+                    menu-vertical="top"
+                    :label="takeBackLabel"
+                    :items="forgottenItems"
+                    @select="takeBack"
+            ></button-menu>
         </div>
     </div>
 {%- endblock -%}

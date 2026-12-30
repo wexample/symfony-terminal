@@ -64,7 +64,7 @@ function terminal(options: object = {}) {
     token: 'the-token',
     appName: 'shop',
     size: () => ({ cols: 80, rows: 24 }),
-    onOpened: (id: string) => heard.push(['opened', id]),
+    onOpened: (id: string, forgotten: any[]) => heard.push(['opened', id, ...forgotten.map((item) => item.id)]),
     onOutput: (output: Uint8Array, replayed: boolean) => heard.push([new TextDecoder().decode(output), replayed]),
     onExit: (code: number | null) => heard.push(['exit', code]),
     onLost: () => heard.push(['lost']),
@@ -100,6 +100,12 @@ test('a new terminal is asked for in its app, and found again once lost', () => 
   last().write('before');
   last().write('after');
   assert.deepEqual(heard, [['opened', 'a1'], ['$ ', false], ['lost'], ['opened', 'a1'], ['before', true], ['after', false]]);
+});
+
+test('a new terminal comes with those nobody shows, from a server that tells them', () => {
+  const { heard } = terminal();
+  last().say({ type: 'opened', id: 'a1', forgotten: [{ id: 'b2', running: 'vim', started_at: 1 }] });
+  assert.deepEqual(heard, [['opened', 'a1', 'b2']]);
 });
 
 test('one that is gone is renewed, unless it is not to be', () => {
