@@ -17,7 +17,7 @@
         <div v-if="isTelling" class="status-bar terminal-view--status">
             <span role="status" aria-live="polite">[[ stateLabel ]]</span>
             <ds-button
-                    v-if="isOver"
+                    v-if="isOver && renewable"
                     class="status-bar--end"
                     icon="ph:bold/arrows-clockwise"
                     shape="action"

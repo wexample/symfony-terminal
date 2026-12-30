@@ -1,0 +1,32 @@
+// The watchers at the height of their rows, and under them what the one selected
+// writes, in the room left.
+@use '@wexample/symfony-design-system/components/bar-list/bar-list';
+@use '@wexample/symfony-design-system/components/empty/empty';
+@use '@wexample/symfony-design-system/components/marker/marker';
+@use '../terminal-view/terminal-view';
+
+.watchers-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.watchers-view--list {
+  flex: none;
+  padding: var(--space-2);
+}
+
+.watchers-view--title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.watchers-view--output {
+  flex: 1;
+  height: auto;
+}

@@ -24,11 +24,30 @@ without it.
 Leaving the page ends nothing: the shell does, with `exit`, or the page, with the `end()` of
 the vue (`isOpen()` says whether there is one to end). When nobody answers, the line at the
 foot says so and it is tried again until someone does; a server restarted since has lost its
-shells, and a new one is opened.
+shells, and a new one is opened — unless `renewable` is false: for a terminal someone else
+starts.
 
 Ctrl+C copies when something is selected and interrupts otherwise; Ctrl+V pastes.
 
 **The token opens the operator's machine.** Hand it only to a page whose readers may have it.
+
+## Watchers
+
+`watchers-view` is what the services of an app leave running while it is worked on — webpack,
+for a symfony app — on the same server: where each stands, what the one selected writes, and
+what starts or stops it, which goes to the head of the zone holding it (`zone-head-actions`).
+
+{% raw %}```twig
+{{ vue(render_pass, '@WexampleSymfonyTerminalBundle/components/watchers-view', {
+    url: 'ws://127.0.0.1:6545',
+    token: token,
+    appName: 'my-app',
+}) }}
+```{% endraw %}
+
+`failing` (count) tells how many are in failure, each time it changes, the view shown or
+not: what a count on a tool's icon is made of (`toolDockCountApply`). Which there are is the
+app's services' to declare; leaving the page stops none.
 
 ## Installing
 
@@ -38,10 +57,15 @@ Ctrl+C copies when something is selected and interrupts otherwise; Ctrl+V pastes
 ## Where things are
 
 - `{{ path("assets/js/Class/TerminalConnection.ts") }}` — the connection: what is said, and
-  finding a terminal again. Belongs to no framework.
+  finding a terminal again. `{{ path("assets/js/Class/WatchersConnection.ts") }}` is the
+  watchers', `{{ path("assets/js/Class/AbstractTerminalServerConnection.ts") }}` what they
+  share: trying again until someone answers. They belong to no framework.
 - `{{ path("assets/js/Helper/TerminalHelper.ts") }}` — the page's colours as xterm takes them,
   and the keys left to the browser.
-- `{{ path("assets/components/terminal-view/terminal-view.vue") }}` — the screen.
+- `{{ path("assets/components/terminal-view/terminal-view.vue") }}` — the screen,
+  `{{ path("assets/components/watchers-view/watchers-view.vue") }}` the watchers.
+
+The connections are tested on node alone, 22.18 and up: `node --test 'tests/js/*.test.ts'`.
 
 What is said on the connection is documented by the server, in `wex-addon-app`
 (`usage/terminals`).

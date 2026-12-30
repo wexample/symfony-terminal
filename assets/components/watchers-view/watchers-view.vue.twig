@@ -1,0 +1,58 @@
+{%- extends '@WexampleSymfonyDesignSystemBundle/components/_abstract/vue/vue.vue.twig' -%}
+
+{%- block vue_config -%}
+    {{ parent() }}
+    {{ trans_js(render_pass, 'WexampleSymfonyTerminalBundle.components.watchers-view.watchers-view::*') }}
+{%- endblock -%}
+
+{%- block vue_require -%}
+    {{- vue_require(render_pass, '@WexampleSymfonyDesignSystemBundle/components/bar-list') -}}
+    {{- vue_require(render_pass, '@WexampleSymfonyDesignSystemBundle/components/button') -}}
+    {{- vue_require(render_pass, '@WexampleSymfonyDesignSystemBundle/components/empty') -}}
+    {{- vue_require(render_pass, '@WexampleSymfonyDesignSystemBundle/components/marker') -}}
+    {{- vue_require(render_pass, '@WexampleSymfonyDesignSystemBundle/components/zone-head-actions') -}}
+    {{- vue_require(render_pass, '@WexampleSymfonyTerminalBundle/components/terminal-view') -}}
+{%- endblock -%}
+
+{%- block vue_body -%}
+    <div class="watchers-view">
+        <zone-head-actions v-if="selected">
+            <ds-button
+                    icon-only
+                    :icon="selected.running ? 'ph:bold/stop' : 'ph:bold/play'"
+                    :label="toggleLabel"
+                    :disabled="isPending"
+                    @click="toggle"
+            ></ds-button>
+        </zone-head-actions>
+        <ds-empty v-if="message" :message="message"></ds-empty>
+        <template v-else-if="selected">
+            <bar-list
+                    class="watchers-view--list"
+                    :items="items"
+                    :label="listLabel"
+                    selectable
+                    :selected="selected.id"
+                    @select="select"
+            >
+                <template #title="{ item }">
+                    <div class="watchers-view--title">
+                        <span class="text-strong text-ellipsis">[[ item.title ]]</span>
+                        <ds-marker :tone="item.tone" :label="item.stateLabel" compact></ds-marker>
+                    </div>
+                </template>
+            </bar-list>
+            {#- One terminal a start: another one, another screen. -#}
+            <terminal-view
+                    v-if="selected.terminal"
+                    :key="selected.terminal"
+                    class="watchers-view--output"
+                    :url="url"
+                    :token="token"
+                    :terminal-id="selected.terminal"
+                    :renewable="false"
+            ></terminal-view>
+            <ds-empty v-else :message="neverStartedLabel"></ds-empty>
+        </template>
+    </div>
+{%- endblock -%}

@@ -58,6 +58,12 @@ export default {
     terminalId: {
       type: String,
       default: null
+    },
+    // Whether a new shell may take the place of this one, gone or over: not
+    // for what someone else starts, and says the end of — a watcher.
+    renewable: {
+      type: Boolean,
+      default: true
     }
   },
 
@@ -73,7 +79,7 @@ export default {
   computed: {
     // Connecting takes no time worth a line that comes and goes.
     isTelling() {
-      return this.state === 'lost' || this.isOver;
+      return this.state === 'lost' || this.state === 'refused' || (this.state === 'ended' && this.renewable);
     },
 
     isOver() {
@@ -183,6 +189,7 @@ export default {
         token: this.token,
         appName: this.appName,
         id,
+        renewable: this.renewable,
         size: () => ({ cols: this.terminal.cols, rows: this.terminal.rows }),
         onOpened: (openedId) => {
           this.state = 'open';

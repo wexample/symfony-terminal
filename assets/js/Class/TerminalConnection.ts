@@ -1,16 +1,18 @@
+import AbstractTerminalServerConnection, { type TerminalServerConnectionOptions } from './AbstractTerminalServerConnection';
+
 export type TerminalSize = {
   cols: number;
   rows: number;
 };
 
-export type TerminalConnectionOptions = {
-  // Where the terminals are served: `ws://127.0.0.1:6545`.
-  url: string;
-  token: string;
+export type TerminalConnectionOptions = TerminalServerConnectionOptions & {
   // The app to start the shell in, by its name; the server's own without it.
   appName?: string | null;
   // A terminal opened before, to come back to.
   id?: string | null;
+  // Whether a new shell takes the place of the one asked for when it is gone;
+  // it does unless said.
+  renewable?: boolean;
   // The screen's size, asked every time a terminal is opened.
   size: () => TerminalSize;
   // The shell is there, new or found again. What it wrote is told again from
@@ -27,9 +29,6 @@ export type TerminalConnectionOptions = {
   onRefused: (message: string) => void;
 };
 
-const RETRY_DELAY_MIN = 1000;
-const RETRY_DELAY_MAX = 10000;
-
 /**
  * One terminal of a terminal server, over a WebSocket of its own.
  *
@@ -37,76 +36,61 @@ const RETRY_DELAY_MAX = 10000;
  * reloaded — leaves it running, and it is found again by its id. One the
  * server no longer has, restarted since, is replaced by a new one.
  */
-export default class TerminalConnection {
+export default class TerminalConnection extends AbstractTerminalServerConnection<TerminalConnectionOptions> {
   private id: string | null;
-  private socket?: WebSocket;
-  private retryDelay: number = RETRY_DELAY_MIN;
-  private retryTimer?: number;
+  // The first output of a terminal found again is what it wrote before.
+  private replaying: boolean = false;
 
-  constructor(private readonly options: TerminalConnectionOptions) {
+  constructor(options: TerminalConnectionOptions) {
+    super(options);
     this.id = options.id ?? null;
   }
 
-  open(): void {
-    const socket = new WebSocket(this.options.url);
-    const asked = this.id;
-    // The first output of a terminal found again is what it wrote before.
-    let replaying = asked !== null;
+  protected getOpening(): Record<string, unknown> {
+    this.replaying = this.id !== null;
 
-    socket.binaryType = 'arraybuffer';
-    this.socket = socket;
-
-    socket.onopen = () => {
-      this.send({
-        type: 'open',
-        token: this.options.token,
-        ...this.options.size(),
-        ...(asked !== null ? { id: asked } : { app: this.options.appName ?? undefined }),
-      });
+    return {
+      type: 'open',
+      ...this.options.size(),
+      ...(this.id !== null ? { id: this.id } : { app: this.options.appName ?? undefined }),
     };
+  }
 
-    socket.onmessage = ({ data }) => {
-      if (data instanceof ArrayBuffer) {
-        this.options.onOutput(new Uint8Array(data), replaying);
-        replaying = false;
+  protected onOutput(output: Uint8Array): void {
+    this.options.onOutput(output, this.replaying);
+    this.replaying = false;
+  }
 
-        return;
-      }
+  protected onMessage(message: Record<string, any>): void {
+    switch (message.type) {
+      case 'opened':
+        this.id = message.id;
+        this.answered();
+        this.options.onOpened(message.id);
+        break;
 
-      const message = JSON.parse(data);
+      case 'exit':
+        this.close();
+        this.options.onExit(message.code ?? null);
+        break;
 
-      switch (message.type) {
-        case 'opened':
-          this.id = message.id;
-          this.retryDelay = RETRY_DELAY_MIN;
-          this.options.onOpened(message.id);
-          break;
+      case 'error':
+        this.close();
 
-        case 'exit':
-          this.close();
-          this.options.onExit(message.code ?? null);
-          break;
+        // The one asked for is gone: a new one takes its place, and only
+        // what refuses that one is worth telling.
+        if (this.id !== null && this.options.renewable !== false) {
+          this.id = null;
+          this.open();
+        } else {
+          this.options.onRefused(message.message);
+        }
+        break;
+    }
+  }
 
-        case 'error':
-          this.close();
-
-          // The one asked for is gone: a new one takes its place, and only
-          // what refuses that one is worth telling.
-          if (asked !== null) {
-            this.id = null;
-            this.open();
-          } else {
-            this.options.onRefused(message.message);
-          }
-          break;
-      }
-    };
-
-    socket.onclose = () => {
-      this.options.onLost();
-      this.retryTimer = window.setTimeout(() => this.open(), this.retryDelay);
-      this.retryDelay = Math.min(this.retryDelay * 2, RETRY_DELAY_MAX);
-    };
+  protected onLost(): void {
+    this.options.onLost();
   }
 
   input(data: string): void {
@@ -121,26 +105,5 @@ export default class TerminalConnection {
   end(): void {
     this.send({ type: 'close' });
     this.close();
-  }
-
-  /** Leaves the terminal, which goes on without this page. */
-  close(): void {
-    window.clearTimeout(this.retryTimer);
-
-    if (this.socket) {
-      this.socket.onopen = null;
-      this.socket.onmessage = null;
-      this.socket.onclose = null;
-      this.socket.close();
-      this.socket = undefined;
-    }
-  }
-
-  // Said to nobody while there is nobody: what is typed then is lost, as the
-  // screen shows by not writing it.
-  private send(message: Record<string, unknown>): void {
-    if (this.socket?.readyState === WebSocket.OPEN) {
-      this.socket.send(JSON.stringify(message));
-    }
   }
 }
