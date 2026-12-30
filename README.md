@@ -1,6 +1,6 @@
 # symfony-terminal
 
-Version: 2.0.0
+Version: 2.0.1
 
 A terminal in a page: the screen, and the connection to what holds the shell
 
