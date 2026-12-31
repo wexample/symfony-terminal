@@ -12,8 +12,9 @@ import { terminalKeepsKey, terminalTheme } from '../../js/Helper/TerminalHelper'
 // that is not in front.
 const REPLAY_CHUNK_BYTES = 1048576;
 
-// Lines kept above the screen, to scroll back to.
-const SCROLLBACK_LINES = 10000;
+// Lines kept above the screen, to scroll back to: some forty screens, enough to
+// find what was just done, few enough to reach their top.
+const SCROLLBACK_LINES = 2000;
 
 const DOMAIN = 'WexampleSymfonyTerminalBundle.components.terminal-view.terminal-view::';
 
