@@ -66,6 +66,8 @@ function terminal(options: object = {}) {
     size: () => ({ cols: 80, rows: 24 }),
     onOpened: (id: string, forgotten: any[]) => heard.push(['opened', id, ...forgotten.map((item) => item.id)]),
     onOutput: (output: Uint8Array, replayed: boolean) => heard.push([new TextDecoder().decode(output), replayed]),
+    onReplayed: () => heard.push(['replayed']),
+    onResized: ({ cols, rows }: { cols: number; rows: number }) => heard.push([cols, rows]),
     onExit: (code: number | null) => heard.push(['exit', code]),
     onLost: () => heard.push(['lost']),
     onRefused: (message: string) => heard.push(['refused', message]),
@@ -99,7 +101,37 @@ test('a new terminal is asked for in its app, and found again once lost', () => 
   last().say({ type: 'opened', id: 'a1' });
   last().write('before');
   last().write('after');
-  assert.deepEqual(heard, [['opened', 'a1'], ['$ ', false], ['lost'], ['opened', 'a1'], ['before', true], ['after', false]]);
+  assert.deepEqual(heard, [
+    ['opened', 'a1'],
+    ['$ ', false],
+    ['lost'],
+    ['opened', 'a1'],
+    ['before', true],
+    ['replayed'],
+    ['after', false],
+  ]);
+});
+
+test('what was written before comes at the sizes it was written for, then at the one of the page', () => {
+  const { heard } = terminal({ id: 'a1' });
+  last().say({ type: 'opened', id: 'a1' });
+  last().say({ type: 'resized', cols: 167, rows: 40 });
+  last().write('wide');
+  last().say({ type: 'resized', cols: 111, rows: 40 });
+  last().write('narrow');
+  last().say({ type: 'replayed' });
+  last().say({ type: 'resized', cols: 80, rows: 24 });
+  last().write('after');
+  assert.deepEqual(heard, [
+    ['opened', 'a1'],
+    [167, 40],
+    ['wide', true],
+    [111, 40],
+    ['narrow', true],
+    ['replayed'],
+    [80, 24],
+    ['after', false],
+  ]);
 });
 
 test('a new terminal comes with those nobody shows, from a server that tells them', () => {

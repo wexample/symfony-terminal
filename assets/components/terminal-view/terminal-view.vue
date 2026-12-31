@@ -33,6 +33,11 @@ const DOMAIN = 'WexampleSymfonyTerminalBundle.components.terminal-view.terminal-
 // The screen is xterm's, kept off the reactive state: vue watching it would
 // watch every character of it.
 //
+// Its size is asked for, and taken only when the server tells it, among the
+// output: what a program draws holds for the size it knew, and drawn at another
+// one, breaks into rows it does not count — each copy it means to replace then
+// stays on screen.
+//
 // Hidden — its zone being arranged, say — it is neither started nor drawn on:
 // xterm measures its letters on the page, and finding them of no width, measures
 // again at every one it draws, for seconds. What comes meanwhile is held.
@@ -125,6 +130,9 @@ export default {
   created() {
     // What is to be done on the screen once it shows, in order.
     this.held = [];
+    // The last size asked for, and whether the server tells the ones it takes.
+    this.asked = null;
+    this.tellsSizes = false;
   },
 
   async mounted() {
@@ -172,8 +180,10 @@ export default {
       this.terminal.loadAddon(this.fit);
       this.terminal.attachCustomKeyEventHandler((event) => terminalKeepsKey(this.terminal, event));
       this.terminal.onData((data) => this.onInput(data));
-      this.terminal.onResize(({ cols, rows }) => this.connection?.resize({ cols, rows }));
       this.terminal.open(this.$refs.screen);
+      // Shown elsewhere too, it has the size of whoever asked last: the one
+      // used is the one that asks.
+      this.terminal.textarea?.addEventListener('focus', () => this.askSize(true));
       this.fit.fit();
 
       this.connect(this.terminalId);
@@ -186,7 +196,7 @@ export default {
       }
 
       if (this.terminal) {
-        this.fit.fit();
+        this.askSize();
       } else {
         this.start();
       }
@@ -198,6 +208,36 @@ export default {
 
     isShown() {
       return this.$refs.screen?.offsetHeight > 0;
+    },
+
+    // The size of the room it has, none while it is hidden.
+    roomSize() {
+      const { cols, rows } = this.fit.proposeDimensions() ?? this.terminal;
+
+      return { cols, rows };
+    },
+
+    // `again`: whatever was asked before, someone else having asked since.
+    askSize(again = false) {
+      if (!this.isShown()) {
+        return;
+      }
+
+      const size = this.roomSize();
+      const taken = again ? this.terminal : this.asked;
+
+      if (taken?.cols === size.cols && taken?.rows === size.rows) {
+        return;
+      }
+
+      this.asked = size;
+
+      // An older server tells none: it is taken at once.
+      if (!this.tellsSizes) {
+        this.terminal.resize(size.cols, size.rows);
+      }
+
+      this.connection?.resize(size);
     },
 
     // Behind what is held already, the screen showing again or not.
@@ -218,14 +258,30 @@ export default {
         appName: this.appName,
         id,
         renewable: this.renewable,
-        size: () => ({ cols: this.terminal.cols, rows: this.terminal.rows }),
+        size: () => {
+          this.asked = this.roomSize();
+
+          return this.asked;
+        },
         onOpened: (openedId, forgotten) => {
           this.state = 'open';
           this.forgotten = forgotten;
+          this.tellsSizes = false;
           this.whenShown(() => this.terminal.reset());
           this.$emit('opened', openedId);
         },
         onOutput: (output, replayed) => this.whenShown(() => this.write(output, replayed)),
+        onReplayed: () =>
+          this.whenShown(() =>
+            this.terminal.write('', () => {
+              this.replaying = false;
+            })
+          ),
+        // Behind what is being drawn: drawn meanwhile, it would break.
+        onResized: ({ cols, rows }) => {
+          this.tellsSizes = true;
+          this.whenShown(() => this.terminal.write('', () => this.terminal.resize(cols, rows)));
+        },
         onExit: (code) => {
           this.state = 'ended';
           this.$emit('ended', code);
@@ -246,8 +302,8 @@ export default {
     // cursor is, what it can do — answered back then: answered again, the
     // answers would be typed in the shell.
     //
-    // Until all of it is drawn, which takes a while: what the shell writes
-    // meanwhile waits behind it.
+    // Until all of it is drawn, which takes a while — `onReplayed` —: what the
+    // shell writes meanwhile waits behind it.
     write(output, replayed) {
       if (!replayed) {
         this.terminal.write(output);
@@ -260,10 +316,6 @@ export default {
       for (let start = 0; start < output.length; start += REPLAY_CHUNK_BYTES) {
         this.terminal.write(output.subarray(start, start + REPLAY_CHUNK_BYTES));
       }
-
-      this.terminal.write('', () => {
-        this.replaying = false;
-      });
     },
 
     onInput(data) {

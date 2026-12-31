@@ -31,6 +31,12 @@ export type TerminalConnectionOptions = TerminalServerConnectionOptions & {
   // What the shell writes, raw: a character may be cut between two calls.
   // `replayed` is what it wrote before this connection.
   onOutput: (output: Uint8Array, replayed: boolean) => void;
+  // All of what it wrote before was told.
+  onReplayed: () => void;
+  // The size of the window, told between two outputs wherever it changes: the
+  // screen takes it there, what follows being drawn for it. Never told by an
+  // older server, whose screen takes the room it has.
+  onResized: (size: TerminalSize) => void;
   // The shell is over, on that code.
   onExit: (code: number | null) => void;
   // Nobody answers, for now: it is tried again until someone does.
@@ -48,8 +54,10 @@ export type TerminalConnectionOptions = TerminalServerConnectionOptions & {
  */
 export default class TerminalConnection extends AbstractTerminalServerConnection<TerminalConnectionOptions> {
   private id: string | null;
-  // The first output of a terminal found again is what it wrote before.
+  // Whether what is told was written before.
   private replaying: boolean = false;
+  // Whether the server tells the sizes, and so the end of what was before.
+  private tellsSizes: boolean = false;
 
   constructor(options: TerminalConnectionOptions) {
     super(options);
@@ -58,6 +66,7 @@ export default class TerminalConnection extends AbstractTerminalServerConnection
 
   protected getOpening(): Record<string, unknown> {
     this.replaying = this.id !== null;
+    this.tellsSizes = false;
 
     return {
       type: 'open',
@@ -68,7 +77,18 @@ export default class TerminalConnection extends AbstractTerminalServerConnection
 
   protected onOutput(output: Uint8Array): void {
     this.options.onOutput(output, this.replaying);
-    this.replaying = false;
+
+    // An older server tells what was written before at once, and says no end.
+    if (!this.tellsSizes) {
+      this.replayed();
+    }
+  }
+
+  private replayed(): void {
+    if (this.replaying) {
+      this.replaying = false;
+      this.options.onReplayed();
+    }
   }
 
   protected onMessage(message: Record<string, any>): void {
@@ -77,6 +97,15 @@ export default class TerminalConnection extends AbstractTerminalServerConnection
         this.id = message.id;
         this.answered();
         this.options.onOpened(message.id, message.forgotten ?? []);
+        break;
+
+      case 'resized':
+        this.tellsSizes = true;
+        this.options.onResized({ cols: message.cols, rows: message.rows });
+        break;
+
+      case 'replayed':
+        this.replayed();
         break;
 
       case 'exit':
