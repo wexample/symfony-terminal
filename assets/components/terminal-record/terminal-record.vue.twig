@@ -1,0 +1,15 @@
+{%- extends '@WexampleSymfonyDesignSystemBundle/components/_abstract/vue/vue.vue.twig' -%}
+
+{%- block vue_config -%}
+    {{ parent() }}
+    {{ trans_js(render_pass, 'WexampleSymfonyTerminalBundle.components.terminal-record.terminal-record::*') }}
+{%- endblock -%}
+
+{%- block vue_body -%}
+    <div class="terminal-record">
+        <div ref="screen" class="terminal-record--screen"></div>
+        <div v-if="notice" class="status-bar">
+            <span role="status">[[ notice ]]</span>
+        </div>
+    </div>
+{%- endblock -%}

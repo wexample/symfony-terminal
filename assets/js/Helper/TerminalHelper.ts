@@ -1,4 +1,8 @@
-import type { ITheme, Terminal } from '@xterm/xterm';
+import type { ITerminalOptions, ITheme, Terminal } from '@xterm/xterm';
+
+// Lines kept above the screen, to scroll back to: some forty screens, enough to
+// find what was just done, few enough to reach their top.
+const SCROLLBACK_LINES = 2000;
 
 const ANSI_NAMES = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'] as const;
 
@@ -44,6 +48,31 @@ export function terminalTheme(element: HTMLElement): ITheme {
   probe.remove();
 
   return theme as ITheme;
+}
+
+/**
+ * What every terminal of a page is drawn with, read where it stands: its font —
+ * to be there already, or every column is off —, its colours, and how far it is
+ * scrolled back.
+ */
+export function terminalOptions(element: HTMLElement): ITerminalOptions {
+  const style = getComputedStyle(element);
+
+  return {
+    fontFamily: style.fontFamily,
+    fontSize: parseFloat(style.fontSize),
+    // A program choosing its own colours chose them for a dark ground.
+    minimumContrastRatio: 4.5,
+    scrollback: SCROLLBACK_LINES,
+    theme: terminalTheme(element),
+  };
+}
+
+/** Measured on its font, a terminal waits for it. */
+export async function terminalFontReady(element: HTMLElement): Promise<void> {
+  const style = getComputedStyle(element);
+
+  await document.fonts.load(`${style.fontSize} ${style.fontFamily}`);
 }
 
 /**

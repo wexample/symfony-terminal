@@ -1,0 +1,36 @@
+// What every terminal of the page has alike: a screen taking the room, a line
+// at its foot when there is something to say. Everything the screen shows is
+// drawn by xterm, from the colours and the font read there (TerminalHelper).
+@use '@wexample/symfony-design-system/css/mixins/ansi';
+
+@mixin terminal-frame {
+  @include ansi.ansi-colors;
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+@mixin terminal-screen {
+  flex: 1;
+  min-height: 0;
+  // Its own ground, opaque: what is written over it is read against it.
+  background: var(--surface-zone);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-2);
+  overflow: hidden;
+
+  // The room round the text, given on xterm's own box: it is measured there to
+  // know how many columns fit.
+  .xterm {
+    height: 100%;
+    padding: var(--space-2);
+  }
+
+  // Black in xterm's own sheet, which would frame the screen in the room given.
+  .xterm .xterm-viewport {
+    background-color: transparent;
+  }
+}

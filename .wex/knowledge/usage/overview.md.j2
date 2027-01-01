@@ -36,6 +36,23 @@ Ctrl+C copies when something is selected and interrupts otherwise; Ctrl+V pastes
 
 **The token opens the operator's machine.** Hand it only to a page whose readers may have it.
 
+## Showing what a command wrote
+
+`terminal-record` shows what was written on a terminal, from where it is kept, while the command
+runs and after: read only, with no terminal server.
+
+{% raw %}```twig
+{{ vue(render_pass, '@WexampleSymfonyTerminalBundle/components/terminal-record', {
+    url: path('my_command_output', { id: id }),
+}) }}
+```{% endraw %}
+
+The application answers it, `from` (bytes) being asked with it: `{ cols, rows, output, offset,
+more, over }` as the `data` of an api response — the size it was drawn for, what was written from
+there on (base64), where to go on from, whether some is there already, and whether that was all.
+404 where nothing is kept. It is drawn at that size, and scrolled sideways where the room is
+narrower.
+
 ## Watchers
 
 `watchers-view` is what the services of an app leave running while it is worked on — webpack,
@@ -69,8 +86,10 @@ app's services' to declare; leaving the page stops none.
   and the keys left to the browser.
 - `{{ path("assets/components/terminal-view/terminal-view.vue") }}` — the screen,
   `{{ path("assets/components/watchers-view/watchers-view.vue") }}` the watchers.
+- `{{ path("assets/components/terminal-record/terminal-record.vue") }}` — what a command wrote,
+  `{{ path("assets/js/Class/TerminalRecordReader.ts") }}` what reads it.
 
-The connections are tested on node alone, 22.18 and up: `node --test 'tests/js/*.test.ts'`.
+The connections and the reader are tested on node alone, 22.18 and up: `node --test 'tests/js/*.test.ts'`.
 
 What is said on the connection is documented by the server, in `wex-addon-app`
 (`usage/terminals`).

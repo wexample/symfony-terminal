@@ -5,16 +5,12 @@ import Button from '@wexample/symfony-design-system/components/button/button.vue
 import ButtonMenu from '@wexample/symfony-design-system/components/button-menu/button-menu.vue';
 import { AssetsServiceEvents } from '@wexample/symfony-loader/js/Services/AssetsService';
 import TerminalConnection from '../../js/Class/TerminalConnection';
-import { terminalKeepsKey, terminalTheme } from '../../js/Helper/TerminalHelper';
+import { terminalFontReady, terminalKeepsKey, terminalOptions, terminalTheme } from '../../js/Helper/TerminalHelper';
 
 // What is drawn at once of what was written before: between two of those, the
 // page goes on. No smaller: the browser spaces them by a second in a window
 // that is not in front.
 const REPLAY_CHUNK_BYTES = 1048576;
-
-// Lines kept above the screen, to scroll back to: some forty screens, enough to
-// find what was just done, few enough to reach their top.
-const SCROLLBACK_LINES = 2000;
 
 const DOMAIN = 'WexampleSymfonyTerminalBundle.components.terminal-view.terminal-view::';
 
@@ -136,10 +132,7 @@ export default {
   },
 
   async mounted() {
-    const style = getComputedStyle(this.$refs.screen);
-
-    // Measured on its font: drawn before it is there, every column is off.
-    await document.fonts.load(`${style.fontSize} ${style.fontFamily}`);
+    await terminalFontReady(this.$refs.screen);
 
     if (!this.$refs.screen) {
       return;
@@ -165,17 +158,7 @@ export default {
 
   methods: {
     start() {
-      const style = getComputedStyle(this.$refs.screen);
-
-      this.terminal = new Terminal({
-        cursorBlink: true,
-        fontFamily: style.fontFamily,
-        fontSize: parseFloat(style.fontSize),
-        // A program choosing its own colours chose them for a dark ground.
-        minimumContrastRatio: 4.5,
-        scrollback: SCROLLBACK_LINES,
-        theme: terminalTheme(this.$refs.screen)
-      });
+      this.terminal = new Terminal({ ...terminalOptions(this.$refs.screen), cursorBlink: true });
       this.fit = new FitAddon();
       this.terminal.loadAddon(this.fit);
       this.terminal.attachCustomKeyEventHandler((event) => terminalKeepsKey(this.terminal, event));
