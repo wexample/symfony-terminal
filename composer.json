@@ -1,6 +1,6 @@
 {
   "name": "wexample/symfony-terminal",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "type": "library",
   "license": "MIT",
   "autoload": {
@@ -11,7 +11,7 @@
   "description": "A terminal in a page: the screen, and the connection to what holds the shell",
   "require": {
     "php": ">=8.5",
-    "wexample/symfony-design-system": ">=66.0.0",
+    "wexample/symfony-design-system": ">=67.0.0",
     "wexample/symfony-helpers": ">=21.0.0"
   },
   "scripts": {
